@@ -18,6 +18,16 @@ public class LowLevelAPIExample {
 	
 //	static SimpleDateFormat sdf = new SimpleDateFormat("u-HH:mm") ;
 	
+	
+	/*
+	 * Este es un ejemplo básico de funcionamiento de una aplicacion de Kafka Streams que emplea la API de alto nivel - DSL
+	 * 
+	 * Para pasarle parámetros a la aplicación se emplea un único fichero de configuración cuyo nombre se pasa como parámetro al programa principal
+	 * Estos parámetros se almacenan de manera global y se acceden de manera estática en la clase PropertyLoader
+	 * 
+	 * 
+	 */
+	
     public static void main(String[] args) {
     	
 		String topicIn = "topic_in" ; 
@@ -29,14 +39,13 @@ public class LowLevelAPIExample {
 			System.exit(-1) ;
 		}
 		
+		// Carga del fichero de propiedades para que esté dispononible en toda la aplicación
 		PropertyLoader.loadProperties(args[0]);
 		
 		numThreads = PropertyLoader.getIntProperty("numThreads", numThreads) ;
 		topicIn = PropertyLoader.getMandatoryProperty("topicIn") ;
 		topicOut = PropertyLoader.getMandatoryProperty("topicOut") ;
-
 		bootstrapServers = PropertyLoader.getMandatoryProperty("brokers") ;
-		
 		String applicationID = PropertyLoader.getMandatoryProperty("applicationID");
 		
 		
@@ -46,8 +55,8 @@ public class LowLevelAPIExample {
 		LOG.info("property [{}] : value [{}]", "bootstrapServers", bootstrapServers);
 		LOG.info("property [{}] : value [{}]", "applicationID", applicationID);
 		LOG.info("#########################################################################################");
-		
 
+		// Carga de las propiedades para conectar y configurar la conexion con Kafka
         Properties props = new Properties();
         props.put(StreamsConfig.APPLICATION_ID_CONFIG, applicationID );
         props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
@@ -55,18 +64,23 @@ public class LowLevelAPIExample {
         props.put(StreamsConfig.DEFAULT_VALUE_SERDE_CLASS_CONFIG, Serdes.String().getClass());
         props.put(StreamsConfig.NUM_STREAM_THREADS_CONFIG, Integer.toString(numThreads)) ;
         
+        // Este es el codigo para construir realmente la aplicacion Kafka Streams
+        
+        // Primero se construye la topologia
         Topology builder = new Topology();
 
-     builder.addSource("source", topicIn)
-         .addProcessor("process", () -> new ObjectProcessor(), "source")
-         .addSink("sink", topicOut, "process") 
-         ;        
+        // Despues se indican los pasos que va a tener esa topologia y que iran pasandose los registros de uno a otro
+        // En este ejemplo solo hay un procesador y un sink (tópico de kafka donde se almacenan los resultados)
+	    builder.addSource("source", topicIn)
+	         .addProcessor("process", () -> new ObjectProcessor(), "source")
+	         .addSink("sink", topicOut, "process") 
+	         ;        
 
-     final KafkaStreams streams = new KafkaStreams(builder, props);
-     
-        final CountDownLatch latch = new CountDownLatch(1);
+	    // Aqui se define el stream de procesamiento, con la topologia y las propiedades de conexion 
+	    final KafkaStreams streams = new KafkaStreams(builder, props);
 
-        // attach shutdown handler to catch control-c
+	    // Este codigo es para capturar la señal de contro-c y añadir una parada controlada 
+	    final CountDownLatch latch = new CountDownLatch(1);
         Runtime.getRuntime().addShutdownHook(new Thread("streams-shutdown-hook") {
             @Override
             public void run() {
@@ -75,12 +89,17 @@ public class LowLevelAPIExample {
             }
         });
 
+//        Runtime.getRuntime().addShutdownHook(new Thread(streams::close));
+        
+        
+        // Finalmente se arranca el proceso de streams y se espera a que llegue el control-c
         try {
             streams.start();
             latch.await();
         } catch (Throwable e) {
             System.exit(1);
         }
+
         System.exit(0);
     }
 }
