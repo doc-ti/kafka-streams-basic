@@ -1,0 +1,14 @@
+# Esto es una prueba
+
+topicIn=collectd_plain_2026
+topicOut=test-felipe
+brokers=192.168.80.34:9092
+
+applicationID=test-felipe-01
+
+bulk.hosts=192.168.80.34:9201
+bulk.user=elastic
+bulk.passwd=pass4icai
+
+index=test-felipe
+
